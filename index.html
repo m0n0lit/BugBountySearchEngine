@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Bug Bounty Search Engine — by @m0n0lit</title>
+
+<style>
+:root {
+  --bg: #0a0e18;
+  --panel: #0f1624;
+  --accent: #00ffe1;
+  --text: #e5e7eb;
+  --border: rgba(255, 255, 255, 0.15);
+
+  --green: #4ade80;
+  --yellow: #facc15;
+  --red: #f87171;
+}
+
+* {
+  box-sizing: border-box;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.container {
+  max-width: 1440px;
+  margin: auto;
+  padding: 32px 20px 80px;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 36px;
+}
+
+header p {
+  opacity: 0.8;
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+/* Search */
+.search-filter {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px auto 24px auto;
+  max-width: 600px;
+}
+
+.search-filter input {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 14px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  outline: none;
+  transition: 0.2s;
+}
+
+.search-filter input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* History */
+.history {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 30px;
+  max-width: 700px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.history-header button {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.history ul {
+  list-style: none;
+  padding: 0;
+  margin-top: 8px;
+}
+
+.history li {
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0.85;
+  font-size: 14px;
+}
+
+.history li:hover {
+  background: rgba(0, 255, 225, 0.12);
+  opacity: 1;
+}
+
+/* Categories */
+.category {
+  margin-bottom: 36px;
+}
+
+.category h2 {
+  font-size: 20px;
+  margin-bottom: 14px;
+  border-left: 4px solid var(--accent);
+  padding-left: 10px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+button.action {
+  position: relative;
+  padding: 12px 14px;
+  font-size: 14px;
+  text-align: left;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button.action:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 12px rgba(0, 255, 225, 0.25);
+  transform: translateY(-1px);
+}
+
+/* Tooltip */
+button.action:hover::after {
+  content: attr(data-desc);
+  position: absolute;
+  top: -5px;
+  right: 5px;
+  background: var(--panel);
+  padding: 6px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  color: var(--accent);
+}
+
+/* Risk badge */
+.risk {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 10px;
+  font-weight: bold;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: #000;
+}
+
+/* Created by footer */
+footer {
+  text-align: center;
+  padding-top: 32px;
+  font-size: 14px;
+  opacity: 0.7;
+}
+footer a {
+  color: var(--accent);
+  text-decoration: none;
+}
+</style>
+
+<script>
+
+/* ====== BUTTON DEFINITIONS ====== */
+const buttonDefinitions = {
+1: { name: "Directory Listing", desc: "Find indexable directory listings", risk: "low" },
+2: { name: "Config Files", desc: "Search exposed configs", risk: "medium" },
+3: { name: "Database Files", desc: "Search DB dumps", risk: "medium" },
+4: { name: "Log Files", desc: "Search exposed logs", risk: "low" },
+5: { name: "Backup Files", desc: "Search backup files", risk: "low" },
+6: { name: "Login Pages", desc: "Locate login URLs", risk: "low" },
+7: { name: "SQL Errors", desc: "Search SQL error messages", risk: "medium" },
+8: { name: "Public Documents", desc: "Search PDF/DOC documents", risk: "low" },
+9: { name: "phpinfo()", desc: "Find phpinfo exposures", risk: "medium" },
+10: { name: "WordPress Detection", desc: "Search WP site traces", risk: "low" },
+11: { name: "Web Shells", desc: "Search for web shells", risk: "high" },
+12: { name: "Install/Setup Pages", desc: "Find install pages", risk: "medium" },
+13: { name: "Open Redirects", desc: "Search for open redirects", risk: "medium" },
+14: { name: "Apache Struts", desc: "Search Struts endpoints", risk: "medium" },
+15: { name: "Pastebin Mentions", desc: "Search Pastebin references", risk: "low" },
+16: { name: "LinkedIn Employees", desc: "Search LinkedIn for domain", risk: "low" },
+17: { name: "Sensitive Files", desc: "Search .git or sensitive", risk: "medium" },
+18: { name: "Subdomains", desc: "Find subdomains", risk: "low" },
+19: { name: "Deep Subdomains", desc: "Find deep subdomains", risk: "low" },
+20: { name: "WP Traces", desc: "Additional WP footprint", risk: "low" },
+21: { name: "GitHub Secrets", desc: "Search GitHub leaks", risk: "high" },
+22: { name: "crossdomain.xml", desc: "Find crossdomain.xml", risk: "low" },
+23: { name: "ThreatCrowd Lookup", desc: "ThreatCrowd domain info", risk: "low" },
+24: { name: "Flash Files", desc: "Search .swf files", risk: "low" },
+25: { name: "Flash MIME", desc: "Search MIME flash", risk: "low" },
+26: { name: "Wayback URLs", desc: "Wayback URL search", risk: "low" },
+27: { name: "Wayback Index", desc: "Wayback index search", risk: "low" },
+28: { name: "Wayback Sub", desc: "Wayback subdomains", risk: "low" },
+29: { name: "crt.sh Certificates", desc: "Search CRT SH", risk: "low" },
+30: { name: "OpenBugBounty", desc: "Search OpenBugBounty", risk: "medium" },
+31: { name: "Reddit Mentions", desc: "Search Reddit posts", risk: "low" },
+32: { name: "Censys IPv4", desc: "Censys IPv4 search", risk: "low" },
+33: { name: "Censys Domains", desc: "Censys domain search", risk: "low" },
+34: { name: "Censys Certs", desc: "Censys cert search", risk: "low" },
+35: { name: "Shodan Search", desc: "Shodan query", risk: "medium" },
+36: { name: "GeoServer", desc: "Search GeoServer", risk: "medium" },
+37: { name: "ArcGIS REST", desc: "Search ArcGIS REST", risk: "medium" },
+38: { name: "WooCommerce PDFs", desc: "Search WooCommerce PDFs", risk: "low" },
+39: { name: "main.yml Files", desc: "Search main.yml", risk: "low" },
+40: { name: "Admin Panels", desc: "Find admin panels", risk: "medium" },
+41: { name: "Upload Endpoints", desc: "Search upload endpoints", risk: "medium" },
+42: { name: "Vulnerable Plugins", desc: "Search plugins", risk: "medium" },
+43: { name: "conf.php Files", desc: "Search conf.php", risk: "medium" },
+44: { name: "Admin Archives", desc: "Search admin archives", risk: "low" },
+45: { name: "GitHub API Keys", desc: "Search GitHub API leaks", risk: "high" },
+46: { name: "WC Uploads", desc: "WooCommerce uploads", risk: "low" },
+47: { name: "Drupal Login", desc: "Drupal login pages", risk: "low" },
+48: { name: "Joomla DB Paths", desc: "Joomla database paths", risk: "medium" },
+49: { name: "SQL in URL", desc: "SQL in URL", risk: "medium" },
+50: { name: "wp-config Exposure", desc: "wp-config exposure", risk: "medium" },
+51: { name: "JSON-RPC", desc: "Search JSON-RPC", risk: "medium" },
+52: { name: "download.php Files", desc: "Search download.php", risk: "medium" },
+53: { name: "JWKS RSA Keys", desc: "Search JWKS RSA", risk: "medium" },
+54: { name: "WordPress Backups", desc: "WP backups", risk: "low" },
+55: { name: "MySQL Configs", desc: "MySQL configs", risk: "medium" },
+56: { name: "users.yml Files", desc: "users.yml search", risk: "medium" },
+57: { name: "docker-compose.yml", desc: "docker-compose search", risk: "medium" },
+58: { name: "pom.xml Files", desc: "pom.xml search", risk: "medium" },
+59: { name: "/etc Exposure", desc: "Search /etc exposures", risk: "medium" },
+60: { name: "Open SQL Index", desc: "Open SQL index search", risk: "medium" }
+};
+
+/* ===== CATEGORY GROUPS ===== */
+const categories = {
+  "Recon / OSINT": [15,16,18,19,21,23,29,30,31,35],
+  "Files & Backups": [1,2,3,4,5,8,9,17,39,43,44,50,54,55,56,57,58,59,60],
+  "CMS / Web": [6,10,11,12,20,38,40,41,42,46,47,48],
+  "Cloud / Infrastructure": [32,33,34],
+  "Vulnerabilities": [7,13,14,36,37,49,51,52,53]
+};
+
+/* ===== HISTORY ===== */
+const HISTORY_KEY="bbse_history";
+function saveHistory(domain,type){
+  let h=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");
+  h.unshift({domain,type});
+  h=h.slice(0,10);
+  localStorage.setItem(HISTORY_KEY,JSON.stringify(h));
+  renderHistory();
+}
+function renderHistory(){
+  const ul=document.getElementById("historyList");
+  ul.innerHTML="";
+  JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]").forEach(i=>{
+    const li=document.createElement("li");
+    li.textContent=`${i.domain} — ${buttonDefinitions[i.type].name}`;
+    li.onclick=()=>{
+      document.getElementById("target").value=i.domain;
+      googleSearch(i.type,true);
+    };
+    ul.appendChild(li);
+  });
+}
+function clearHistory(){
+  localStorage.removeItem(HISTORY_KEY);
+  renderHistory();
+}
+
+/* ===== SEARCH ===== */
+function googleSearch(type,fromHistory=false){
+  const target=document.getElementById("target").value;
+  if(!target){alert("Enter domain");return;}
+  if(!fromHistory) saveHistory(target,type);
+
+  let q="site:"+target;
+  switch(type){
+    case 1:q+=" intitle:index.of";break;
+    case 2:q+=" ext:xml | ext:conf";break;
+    case 3:q+=" ext:sql | ext:db";break;
+    case 4:q+=" ext:log";break;
+    case 5:q+=" ext:bak | ext:backup";break;
+    case 6:q+=" inurl:login";break;
+    case 7:q+=' "sql syntax error"';break;
+    case 8:q+=" ext:pdf | ext:doc";break;
+    case 9:q+=" intitle:phpinfo";break;
+    case 10:q+=" wp-content";break;
+    case 11:q+=" shell";break;
+    case 12:q+=" inurl:install";break;
+    case 13:q+=" inurl:redirect";break;
+    case 14:q+=" struts";break;
+    case 15:window.open("https://www.google.com/search?q=site:pastebin.com "+target);return;
+    case 16:window.open("https://www.google.com/search?q=site:linkedin.com "+target);return;
+    case 17:window.open("https://www.google.com/search?q=inurl:.git "+target);return;
+    case 18:window.open("https://www.google.com/search?q=site:*."+target);return;
+    case 19:window.open("https://www.google.com/search?q=site:*.*."+target);return;
+    case 20:q+=" wp-content";break;
+    case 21:window.open("https://github.com/search?q="+target);return;
+    case 22:window.open("http://"+target+"/crossdomain.xml");return;
+    case 23:window.open("https://threatcrowd.org/domain.php?domain="+target);return;
+    case 24:q+=" ext:swf";break;
+    case 25:window.open("https://yandex.com/search/?text="+target+" swf");return;
+    case 26:window.open("https://web.archive.org/web/*/"+target);return;
+    case 27:window.open("https://web.archive.org/cdx/search?url="+target);return;
+    case 28:window.open("https://web.archive.org/web/*/"+target+"/*");return;
+    case 29:window.open("https://crt.sh/?q=%25."+target);return;
+    case 30:window.open("https://www.openbugbounty.org/search/?search="+target);return;
+    case 31:window.open("https://www.reddit.com/search/?q="+target);return;
+    case 32:window.open("https://censys.io/ipv4?q="+target);return;
+    case 33:window.open("https://censys.io/domain?q="+target);return;
+    case 34:window.open("https://censys.io/certificates?q="+target);return;
+    case 35:window.open("https://www.shodan.io/search?query="+target);return;
+    case 36:q+=" geoserver";break;
+    case 37:q+=' "ArcGIS REST Services Directory"';break;
+    case 38:q+=" wpo_wcpdf";break;
+    case 39:q+=" main.yml";break;
+    case 40:q+=" inurl:/admin";break;
+    case 41:q+=" upload.php";break;
+    case 42:q+=" contact-form-7";break;
+    case 43:q+=" conf.php";break;
+    case 44:q+=" admin.zip";break;
+    case 45:q+=" api_key";break;
+    case 46:q+=" wcpa_uploads";break;
+    case 47:q+=" Drupal login";break;
+    case 48:q+=" joomla database";break;
+    case 49:q+=" select from";break;
+    case 50:q+=" wp-config";break;
+    case 51:q+=" json-rpc";break;
+    case 52:q+=" download.php";break;
+    case 53:q+=" jwks";break;
+    case 54:q+=" wordpress backup";break;
+    case 55:q+=" my.cnf";break;
+    case 56:q+=" users.yml";break;
+    case 57:q+=" docker-compose.yml";break;
+    case 58:q+=" pom.xml";break;
+    case 59:q+=" /etc";break;
+    case 60:q+=" sql index of";break;
+    default:return;
+  }
+  window.open( "https://www.google.com/search?q="+encodeURIComponent(q), "_blank" );
+}
+
+/* ===== INIT ===== */
+window.onload = renderHistory;
+
+</script>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+<h1>Bug Bounty Search Engine</h1>
+<p>Live filter • Favorites • Risk levels • History</p>
+</header>
+
+<div class="search-filter">
+<input id="target" placeholder="example.com">
+</div>
+
+<div class="history">
+<div class="history-header">
+<span>🕘 Search History</span>
+<button onclick="clearHistory()">Clear</button>
+</div>
+<ul id="historyList"></ul>
+</div>
+
+<!-- DYNAMIC CATEGORIES -->
+<script>
+for(const cat in categories){
+  document.write(`<div class="category"><h2>${cat}</h2><div class="grid">`);
+  categories[cat].forEach(id=>{
+    const def = buttonDefinitions[id];
+    const color = def.risk=="high"? "--red": def.risk=="medium"? "--yellow": "--green";
+    document.write(`
+      <button class="action" onclick="googleSearch(${id})"
+      data-desc="${def.desc}">
+        ${def.name}
+        <span class="risk" style="background: var(${color})">
+          ${def.risk.toUpperCase()}
+        </span>
+      </button>
+    `);
+  });
+  document.write("</div></div>");
+}
+</script>
+
+<footer>
+Created by <a href="https://github.com/m0n0lit" target="_blank">@m0n0lit</a>
+</footer>
+
+</div>
+
+</body>
+</html>
